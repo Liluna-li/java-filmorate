@@ -69,20 +69,25 @@ public class InMemoryUserStorage implements UserStorage {
         requireUser(userId);
         requireUser(friendId);
         friends.get(userId).add(friendId);
-        friends.get(friendId).add(userId);
-        log.debug("Пользователи с id={} и id={} теперь друзья.", userId, friendId);
     }
 
     @Override
     public void removeFriend(Long userId, Long friendId) {
         requireUser(userId);
         requireUser(friendId);
-        if (friends.get(userId).remove(friendId)) {
-            friends.get(friendId).remove(userId);
-            log.debug("Пользователи с id={} и id={} больше не друзья.", userId, friendId);
-        } else {
-            log.debug("Пользователи с id={} и id={} не являются друзьями - удалять нечего.", userId, friendId);
-        }
+        friends.get(userId).remove(friendId);
+    }
+
+    @Override
+    public Collection<User> getFriends(Long userId) {
+        return getFriendIds(userId).stream().map(this::getById).toList();
+    }
+
+    @Override
+    public Collection<User> getCommonFriends(Long userId, Long otherId) {
+        Set<Long> common = new HashSet<>(getFriendIds(userId));
+        common.retainAll(getFriendIds(otherId));
+        return common.stream().map(this::getById).toList();
     }
 
     @Override

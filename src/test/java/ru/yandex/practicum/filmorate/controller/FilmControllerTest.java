@@ -9,7 +9,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 import ru.yandex.practicum.filmorate.model.Film;
+import ru.yandex.practicum.filmorate.model.Genre;
+import ru.yandex.practicum.filmorate.model.Mpa;
 import ru.yandex.practicum.filmorate.model.User;
 
 import java.nio.charset.StandardCharsets;
@@ -28,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Transactional
 class FilmControllerTest {
 
     @Autowired
@@ -42,6 +46,7 @@ class FilmControllerTest {
         film.setDescription("Описание");
         film.setReleaseDate(LocalDate.of(2000, 1, 1));
         film.setDuration(100);
+        film.setMpa(new Mpa(1, null));
         return film;
     }
 
@@ -88,7 +93,28 @@ class FilmControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validFilm())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Фильм"));
+                .andExpect(jsonPath("$.name").value("Фильм"))
+                .andExpect(jsonPath("$.mpa.name").value("G"))
+                .andExpect(jsonPath("$.genres", hasSize(0)));
+    }
+
+    @Test
+    void createFilmWithUnknownRatingReturns404() throws Exception {
+        Film film = validFilm();
+        film.setMpa(new Mpa(10, null));
+        mockMvc.perform(post("/films").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(film)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void createFilmWithUnknownGenreReturns404() throws Exception {
+        Film film = validFilm();
+        film.setMpa(new Mpa(5, null));
+        film.setGenres(List.of(new Genre(500, null)));
+        mockMvc.perform(post("/films").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(film)))
+                .andExpect(status().isNotFound());
     }
 
     @Test

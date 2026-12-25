@@ -6,6 +6,7 @@ import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.model.Film;
 
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -34,6 +35,8 @@ public class InMemoryFilmStorage implements FilmStorage {
         Film storedFilm = requireFilm(film.getId());
         storedFilm.setName(film.getName());
         storedFilm.setDescription(film.getDescription());
+        storedFilm.setMpa(film.getMpa());
+        storedFilm.setGenres(film.getGenres());
         storedFilm.setDuration(film.getDuration());
         storedFilm.setReleaseDate(film.getReleaseDate());
         log.debug("Фильм обновлен в хранилище: {}", storedFilm);
@@ -48,6 +51,15 @@ public class InMemoryFilmStorage implements FilmStorage {
     @Override
     public Collection<Film> findAll() {
         return films.values();
+    }
+
+    @Override
+    public Collection<Film> getPopular(int count) {
+        return films.values().stream()
+                .sorted(Comparator.comparingInt((Film film) -> likes.get(film.getId()).size())
+                        .reversed().thenComparing(Film::getId))
+                .limit(count)
+                .toList();
     }
 
     @Override

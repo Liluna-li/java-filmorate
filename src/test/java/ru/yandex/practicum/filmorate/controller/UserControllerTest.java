@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 import ru.yandex.practicum.filmorate.model.User;
 
 import java.nio.charset.StandardCharsets;
@@ -24,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Transactional
 class UserControllerTest {
 
     @Autowired
@@ -142,7 +144,7 @@ class UserControllerTest {
     }
 
     @Test
-    void addFriendReturns200AndFriendshipIsSymmetric() throws Exception {
+    void friendshipBecomesMutualAfterReverseRequest() throws Exception {
         long firstId = createUser("friendOne");
         long secondId = createUser("friendTwo");
         mockMvc.perform(put("/users/{id}/friends/{friendId}", firstId, secondId))
@@ -151,6 +153,11 @@ class UserControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].id").value((int) secondId));
+        mockMvc.perform(get("/users/{id}/friends", secondId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+        mockMvc.perform(put("/users/{id}/friends/{friendId}", secondId, firstId))
+                .andExpect(status().isOk());
         mockMvc.perform(get("/users/{id}/friends", secondId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))

@@ -20,5 +20,9 @@ public interface UserStorage {
 
     void removeFriend(Long userId, Long friendId);
 
+    Collection<User> getFriends(Long userId);
+
+    Collection<User> getCommonFriends(Long userId, Long otherId);
+
     Set<Long> getFriendIds(Long userId);
 }
