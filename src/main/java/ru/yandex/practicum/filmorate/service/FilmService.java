@@ -1,16 +1,18 @@
 package ru.yandex.practicum.filmorate.service;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
+import ru.yandex.practicum.filmorate.model.Genre;
+import ru.yandex.practicum.filmorate.storage.CatalogDbStorage;
 import ru.yandex.practicum.filmorate.storage.film.FilmStorage;
 import ru.yandex.practicum.filmorate.storage.user.UserStorage;
 
 import java.time.LocalDate;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.List;
 
 @Slf4j
@@ -21,15 +23,18 @@ public class FilmService {
 
     private final FilmStorage filmStorage;
     private final UserStorage userStorage;
+    private final CatalogDbStorage catalog;
 
-    @Autowired
-    public FilmService(FilmStorage filmStorage, UserStorage userStorage) {
+    public FilmService(@Qualifier("filmDbStorage") FilmStorage filmStorage,
+                       @Qualifier("userDbStorage") UserStorage userStorage,
+                       CatalogDbStorage catalog) {
         this.filmStorage = filmStorage;
         this.userStorage = userStorage;
+        this.catalog = catalog;
     }
 
     public Film create(Film film) {
-        validateReleaseDate(film);
+        validateFilm(film);
         Film createdFilm = filmStorage.create(film);
         log.info("Создан фильм: {}", createdFilm);
         return createdFilm;
@@ -40,7 +45,7 @@ public class FilmService {
             log.warn("Попытка обновления фильма без ID.");
             throw new ValidationException("Требуется указать ID.");
         }
-        validateReleaseDate(film);
+        validateFilm(film);
         Film updatedFilm = filmStorage.update(film);
         log.info("Обновлен фильм: {}", updatedFilm);
         return updatedFilm;
@@ -73,20 +78,22 @@ public class FilmService {
             log.warn("Некорректное значение параметра count: {}.", count);
             throw new ValidationException("Значение параметра count должно быть положительным.");
         }
-        List<Film> popularFilms = filmStorage.findAll().stream()
-                .sorted(Comparator.comparingInt((Film film) -> filmStorage.getLikeUserIds(film.getId()).size())
-                        .reversed()
-                        .thenComparing(Film::getId))
-                .limit(count)
-                .toList();
-        log.info("Получен список {} наиболее популярных фильмов.", count);
-        return popularFilms;
+        return filmStorage.getPopular(count);
     }
 
-    private void validateReleaseDate(Film film) {
+    private void validateFilm(Film film) {
         if (film.getReleaseDate() != null && film.getReleaseDate().isBefore(EARLIEST_RELEASE_DATE)) {
             log.warn("Некорректная дата релиза фильма: {}.", film.getReleaseDate());
             throw new ValidationException("Дата релиза не должна быть ранее 28 декабря 1895 года.");
+        }
+        catalog.getRating(film.getMpa().getId());
+        if (!film.getGenres().isEmpty()) {
+            List<Integer> ids = catalog.getGenres().stream().map(Genre::getId).toList();
+            for (Genre genre : film.getGenres()) {
+                if (!ids.contains(genre.getId())) {
+                    throw new NotFoundException("Жанр с id=" + genre.getId() + " не найден.");
+                }
+            }
         }
     }
 }

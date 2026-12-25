@@ -1,17 +1,13 @@
 package ru.yandex.practicum.filmorate.service;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.User;
 import ru.yandex.practicum.filmorate.storage.user.UserStorage;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
 @Slf4j
 @Service
@@ -19,8 +15,7 @@ public class UserService {
 
     private final UserStorage userStorage;
 
-    @Autowired
-    public UserService(UserStorage userStorage) {
+    public UserService(@Qualifier("userDbStorage") UserStorage userStorage) {
         this.userStorage = userStorage;
     }
 
@@ -69,23 +64,11 @@ public class UserService {
     }
 
     public Collection<User> getFriends(Long userId) {
-        List<User> friends = new ArrayList<>();
-        for (Long friendId : userStorage.getFriendIds(userId)) {
-            friends.add(userStorage.getById(friendId));
-        }
-        log.info("Получен список друзей пользователя с id={}.", userId);
-        return friends;
+        return userStorage.getFriends(userId);
     }
 
     public Collection<User> getCommonFriends(Long userId, Long otherId) {
-        Set<Long> commonIds = new HashSet<>(userStorage.getFriendIds(userId));
-        commonIds.retainAll(userStorage.getFriendIds(otherId));
-        List<User> commonFriends = new ArrayList<>();
-        for (Long friendId : commonIds) {
-            commonFriends.add(userStorage.getById(friendId));
-        }
-        log.info("Получен список общих друзей пользователей с id={} и id={}.", userId, otherId);
-        return commonFriends;
+        return userStorage.getCommonFriends(userId, otherId);
     }
 
     private void fillNameIfAbsent(User user) {
